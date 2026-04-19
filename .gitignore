@@ -1,0 +1,31 @@
+# Claude Code memory (personal, not for repo)
+#.claude/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# .NET
+bin/
+obj/
+*.user
+.vs/
+*.suo
+
+# Wintun native dll (依授權自行下載)
+#client/NetworkBridge.Wintun/native/**/wintun.dll
+
+# Node / Nuxt
+node_modules/
+.nuxt/
+.output/
+.nitro/
+dist/
+*.log
+
+dist/
+dist-app/
+
+# Env (保留 .env 指向樣板，本地覆寫使用 .env.local)
+.env.local
+.env

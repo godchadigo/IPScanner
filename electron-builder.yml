@@ -1,0 +1,42 @@
+appId: com.example.ipscanner
+productName: IP Scanner
+
+directories:
+  output: dist-app
+  buildResources: electron/resources
+
+asar: false
+
+files:
+  - electron/dist/**
+  - "!electron/dist/*.map"
+  - package.json
+  - "!node_modules/**"
+
+extraResources:
+  - from: .output
+    to: .output
+    filter:
+      - "**/*"
+
+# 關閉程式碼簽署（內網工具不需要）
+win:
+  target:
+    - target: portable   # 免安裝版，直接執行 exe，不觸發 winCodeSign
+      arch: [x64]
+  sign: false
+
+mac:
+  target:
+    - target: dmg
+      arch: [x64, arm64]
+  identity: null
+
+linux:
+  target:
+    - target: AppImage
+      arch: [x64]
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true

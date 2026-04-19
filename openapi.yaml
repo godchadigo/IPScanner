@@ -1,0 +1,184 @@
+openapi: 3.1.0
+info:
+  title: IP Scanner API
+  version: 1.0.0
+  description: |
+    本地網路 IP 掃描工具 API。
+    Nitro server 負責執行 nmap/ICMP 掃描並將結果與備註寫入 PostgreSQL。
+
+servers:
+  - url: http://localhost:3000
+    description: Nitro dev server
+
+tags:
+  - name: scan
+    description: 觸發網路掃描
+  - name: devices
+    description: 設備清單與備註管理
+
+paths:
+  /api/scan:
+    post:
+      tags: [scan]
+      summary: 觸發區域網路掃描
+      operationId: triggerScan
+      description: |
+        取得 Nitro server 所在網卡的子網路（如 192.168.1.0/24），
+        呼叫 nmap -sn 進行 ICMP ping sweep，
+        將存活設備 upsert 至 devices 資料表，並回傳完整 256 筆結果。
+      responses:
+        "200":
+          description: 掃描完成
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScanResult"
+        "500":
+          description: 掃描工具執行失敗
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /api/devices:
+    get:
+      tags: [devices]
+      summary: 取得所有 IP 槽位（0–255）
+      operationId: getDevices
+      description: |
+        回傳當前子網路 0~255 共 256 筆資料，
+        合併 DB 中的 isAlive、hostname、note、lastSeen。
+        未曾掃描或無備註的槽位以預設空值填充。
+      responses:
+        "200":
+          description: 256 筆設備資料
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Device"
+                minItems: 256
+                maxItems: 256
+
+  /api/devices/{ip}/note:
+    put:
+      tags: [devices]
+      summary: 新增或更新設備備註
+      operationId: upsertDeviceNote
+      description: |
+        以 ip 為主鍵 upsert devices 資料表的 note 欄位。
+        若該 IP 從未掃描到，仍可建立備註記錄。
+      parameters:
+        - name: ip
+          in: path
+          required: true
+          description: 完整 IPv4 位址，例如 192.168.1.100
+          schema:
+            type: string
+            pattern: '^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$'
+            example: 192.168.1.100
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NoteUpdate"
+      responses:
+        "200":
+          description: 更新後的設備資料
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Device"
+        "400":
+          description: 請求格式錯誤
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+components:
+  schemas:
+    Device:
+      type: object
+      required: [ip, lastOctet, isAlive]
+      properties:
+        ip:
+          type: string
+          description: 完整 IPv4 位址
+          example: 192.168.1.42
+        lastOctet:
+          type: integer
+          minimum: 0
+          maximum: 255
+          description: IP 最後一段（0–255）
+          example: 42
+        isAlive:
+          type: boolean
+          description: 最近一次掃描是否存活
+          example: true
+        hostname:
+          type: string
+          nullable: true
+          description: nmap 解析到的主機名稱
+          example: my-macbook.local
+        note:
+          type: string
+          nullable: true
+          description: 使用者備註
+          example: 客廳 Apple TV
+        lastSeen:
+          type: string
+          format: date-time
+          nullable: true
+          description: 最後一次掃描存活的時間
+          example: "2026-04-19T10:30:00Z"
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: 資料列最後更新時間
+
+    ScanResult:
+      type: object
+      required: [subnet, scannedAt, aliveCount, devices]
+      properties:
+        subnet:
+          type: string
+          description: 掃描的子網路前綴
+          example: 192.168.1
+        scannedAt:
+          type: string
+          format: date-time
+        aliveCount:
+          type: integer
+          description: 存活設備數量
+          example: 12
+        devices:
+          type: array
+          items:
+            $ref: "#/components/schemas/Device"
+          minItems: 256
+          maxItems: 256
+
+    NoteUpdate:
+      type: object
+      required: [note]
+      properties:
+        note:
+          type: string
+          maxLength: 500
+          description: 備註內容，傳空字串表示清除備註
+          example: 路由器 - TP-Link AX5400
+
+    ErrorResponse:
+      type: object
+      required: [statusCode, message]
+      properties:
+        statusCode:
+          type: integer
+          example: 500
+        message:
+          type: string
+          example: nmap execution failed

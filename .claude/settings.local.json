@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm --version)",
+      "Bash(npm run *)",
+      "Bash(npx electron-builder *)",
+      "Bash(CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder)",
+      "Bash(ELECTRON_BUILDER_BINARIES_MIRROR=\"https://npmmirror.com/mirrors/electron-builder-binaries/\" npx electron-builder)",
+      "Bash(tasklist)",
+      "Bash(powershell -Command \"Remove-Item 'H:\\\\個人專案\\\\IP掃掃描器\\\\dist-app\\\\ip-scanner-1.0.0-x64.nsis.7z' -Force\")",
+      "Bash(powershell *)"
+    ]
+  }
+}
